@@ -72,7 +72,7 @@ export interface UpstreamVerification {
    * than believed.
    */
   sessionId?: string;
-  /** Claims the gateway could not establish, such as `gpu_attested`. */
+  /** Claims the gateway could not establish, such as `no_unattested_accelerators`. */
   unknownClaims: string[];
 }
 

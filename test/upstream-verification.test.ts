@@ -24,7 +24,7 @@ const VERIFIED = {
   reason: null,
   claims: {
     tee_attested: { status: 'asserted', source: 'verifier_derived' },
-    gpu_attested: { status: 'unknown' },
+    no_unattested_accelerators: { status: 'unknown' },
     model_weights_provenance: { status: 'unknown' },
   },
 };
@@ -38,7 +38,7 @@ describe('readUpstreamVerification', () => {
       origin: 'https://glm-5-2.aus1-router.phala.com',
       verifierId: 'aci-service/v2',
       reason: undefined,
-      unknownClaims: ['gpu_attested', 'model_weights_provenance'],
+      unknownClaims: ['no_unattested_accelerators', 'model_weights_provenance'],
     });
   });
 
@@ -63,9 +63,16 @@ describe('readUpstreamVerification', () => {
 
   it('lists only the claims the gateway could not establish', () => {
     const upstream = readUpstreamVerification(
-      receipt({ ...VERIFIED, claims: { tee_attested: { status: 'asserted' }, gpu_attested: { status: 'asserted' } } })
+      receipt({ ...VERIFIED, claims: { tee_attested: { status: 'asserted' }, no_unattested_accelerators: { status: 'asserted' } } })
     );
     expect(upstream?.unknownClaims).toEqual([]);
+  });
+
+  it('reads the accelerator claim from gateways that still call it gpu_attested', () => {
+    const upstream = readUpstreamVerification(
+      receipt({ ...VERIFIED, claims: { tee_attested: { status: 'asserted' }, gpu_attested: { status: 'unknown' } } })
+    );
+    expect(upstream?.unknownClaims).toEqual(['gpu_attested']);
   });
 
   it('returns null when the receipt records no upstream event', () => {
