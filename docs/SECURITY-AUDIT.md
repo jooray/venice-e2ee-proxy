@@ -330,7 +330,8 @@ Live receipt for my test completion `39704d6fb8964b0081914c240432945e`
   `result: verified`, **`required: false`**
 - claims: `tee_attested: asserted`; `gpu_attested`, `tcb_up_to_date`,
   `os_known_good`, `serving_software_known_good`, `model_weights_provenance`
-  all **unknown**
+  all **unknown** (the gateway has since renamed `gpu_attested` to
+  `no_unattested_accelerators`; see §3)
 - `transparency.request_modified` and `transparency.response_modified` events,
   which confirm that a hop (Venice's API) re-wraps bytes between you and the
   enclave. That is why receipt body-hashes never reproduce from here.
@@ -585,7 +586,11 @@ are suggestions rather than bugs.
 - GPU↔CPU binding: nothing ties the NVIDIA-attested GPU to the TDX-attested
   CVM serving the request (shared nonce at best). Compound evidence (GPU
   nonce committed in the CVM's report_data, or similar) would close the
-  `gpu_attested: unknown` at the gateway hop.
+  `gpu_attested: unknown` at the gateway hop. The gateway renamed this claim
+  to `no_unattested_accelerators` in Dec 2026. It now covers every accelerator
+  (GPU or NVSwitch) attached to a TEE that sees the plaintext: `asserted` when
+  each one is inside a verified confidential-computing attestation or none is
+  attached, `refuted` when one is known to be outside it, `unknown` otherwise.
 - Publish the dstack OS image build so `os_image_hash` can be inspected; the
   fleet runs dev images with SSH/serial console enabled, which is worth saying
   out loud in the attestation claims.
