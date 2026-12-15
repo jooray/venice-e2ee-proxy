@@ -37,8 +37,8 @@
             "output": 0.54
           }
         },
-        "e2ee-deepseek-v4-flash": {
-          "name": "DeepSeek V4 Flash (E2EE)",
+        "e2ee-deepseek-v4-1-flash-1017": {
+          "name": "DeepSeek V4.1 Flash (E2EE)",
           "tool_call": true,
           "reasoning": true,
           "attachment": false,
@@ -47,8 +47,8 @@
             "output": 8192
           },
           "cost": {
-            "input": 0.182,
-            "output": 0.373
+            "input": 0.3,
+            "output": 1.2
           }
         },
         "e2ee-deepseek-v4-1-flash-1017-abliterated": {
@@ -135,8 +135,8 @@
             "output": 18.75
           }
         },
-        "tee-e2ee-deepseek-v4-flash": {
-          "name": "DeepSeek V4 Flash (TEE)",
+        "tee-e2ee-deepseek-v4-1-flash-1017": {
+          "name": "DeepSeek V4.1 Flash (TEE)",
           "tool_call": true,
           "reasoning": true,
           "attachment": false,
@@ -145,8 +145,8 @@
             "output": 8192
           },
           "cost": {
-            "input": 0.182,
-            "output": 0.373
+            "input": 0.3,
+            "output": 1.2
           }
         },
         "tee-e2ee-deepseek-v4-1-flash-1017-abliterated": {

@@ -577,7 +577,7 @@ The proxy reports this rather than failing, since a failure on every completion 
 
 ### Not every model issues receipts
 
-`e2ee-deepseek-v4-flash` attests as Intel TDX and serves E2EE traffic normally, but returns the pre-ACI attestation shape, with no `workload_id` and no keyset. That is a missing capability rather than a failure, and it is reported once per model without affecting completions.
+`e2ee-deepseek-v4-1-flash-1017` attests as Intel TDX and serves E2EE traffic normally, but returns the pre-ACI attestation shape, with no `workload_id` and no keyset. That is a missing capability rather than a failure, and it is reported once per model without affecting completions.
 
 Models can also share a workload, in which case they pin to the same anchor, recorded per model so a move by either is still visible.
 
@@ -627,6 +627,8 @@ Pass `tools` and `tool_choice` exactly as with the OpenAI API. Verified end to e
 | `e2ee-qwen3-6-35b-a3b` | yes | no | 32000 | 4096 | 0.182 | 1.18 |
 | `e2ee-qwen3-vl-30b-a3b-p` | yes | yes | 128000 | 4096 | 0.25 | 0.9 |
 | `e2ee-kimi-k3-p` † | tee only | yes | 1000000 | 131072 | 3.75 | 18.75 |
+
+Venice has since removed `e2ee-deepseek-v4-flash`. Use `e2ee-deepseek-v4-1-flash-1017` instead (1M context, 8K output, $0.3 / $1.2 per M, no vision). It is newer than the probes recorded here.
 
 Last re-probed 2026-11-06: each row above completed a full tool round trip (call, tool result, answer) through the proxy on the `e2ee-` path, except where marked. The two DeepSeek models also did it on `tee-`, as did `tee-e2ee-glm-5-3-p`.
 

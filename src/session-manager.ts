@@ -517,7 +517,7 @@ export class SessionManager {
    * available today.
    *
    * Returns `unavailable` rather than throwing when the model's gateway predates
-   * ACI: `e2ee-deepseek-v4-flash` attests fine and serves E2EE traffic, but its
+   * ACI: `e2ee-deepseek-v4-1-flash-1017` attests fine and serves E2EE traffic, but its
    * attestation carries no `workload_id`, no keyset and no receipt to check.
    * That is a missing capability, not a failed verification, and reporting it as
    * a failure would be a false alarm on every request.

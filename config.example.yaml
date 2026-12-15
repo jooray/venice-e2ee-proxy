@@ -184,7 +184,7 @@ log_level: "info"
 #
 # Function calling and GPU evidence, as probed on 2026-11-12:
 #   e2ee-deepseek-v4-1-flash-1017-abliterated  1M ctx 131K out $0.375/$1.5
-#   e2ee-deepseek-v4-flash 1M ctx   8K out  $0.182/$0.373
+#   e2ee-deepseek-v4-1-flash-1017  1M ctx 8K out $0.3/$1.2  (GPU evidence checked 2026-12-15)
 #   e2ee-glm-5-3-flash     1M ctx  32K out  $0.16/$0.54  (vision)
 #   e2ee-qwen3-8-27b      262K ctx  8K out  $0.47/$3.53  (vision)
 #   e2ee-qwen3-6-35b-a3b   32K ctx  4K out  $0.182/$1.18

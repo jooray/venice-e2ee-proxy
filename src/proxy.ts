@@ -110,7 +110,7 @@ const reportedReceiptlessModels = new Set<string>();
 /**
  * Note that a model's gateway does not issue receipts.
  *
- * `e2ee-deepseek-v4-flash` is the live example: it attests as Intel TDX and
+ * `e2ee-deepseek-v4-1-flash-1017` is the live example: it attests as Intel TDX and
  * serves E2EE traffic normally, but its attestation is the pre-ACI shape with no
  * `workload_id`, no keyset and nothing to check a receipt against. Nothing is
  * wrong with the request, so this is info rather than a warning, and once per
