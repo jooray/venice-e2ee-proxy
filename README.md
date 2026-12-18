@@ -268,7 +268,7 @@ Attestation gates the request on both paths: if verification fails, nothing is s
 | Your machine to gateway | ciphertext only, unless Venice's API swaps the reply key (see below) | the enclave's ECDH key is bound into the TDX quote; your key is not |
 | Gateway enclave (Intel TDX) | plaintext | the full Intel attestation above |
 | Gateway to inference host | ciphertext (TLS) | gateway verifies the node's quote and binds the TLS key |
-| Inference host (the GPU) | plaintext | attested as a TEE, but `gpu_attested: unknown` |
+| Inference host (the GPU) | plaintext | attested as a TEE, but `no_unattested_accelerators: unknown` |
 
 ### The reply key is not bound to you
 
@@ -318,7 +318,7 @@ Ordinary HTTPS, terminated at the far end. A signed receipt records which endpoi
   "channel_bindings": [{ "type": "tls_spki_sha256", "spki_sha256": "0da57eba…" }],
   "claims": {
     "tee_attested": { "status": "asserted", "source": "verifier_derived" },
-    "gpu_attested": { "status": "unknown" },
+    "no_unattested_accelerators": { "status": "unknown" },
     "serving_software_known_good": { "status": "unknown" },
     "model_weights_provenance": { "status": "unknown" } } }
 ```
@@ -339,15 +339,17 @@ https://cloud-api.near.ai                private-ai-verifier/near-ai-gateway/v1
 
 So which company's hardware decrypts your prompt varies per request, and the last of those is itself a gateway that forwards again. Set `verify_receipts: true` and the proxy names the upstream for each model, which is the only way to see where a given completion actually went.
 
-The remaining claims are the honest part, and they are the gateway's own assessment of what it could not establish: `gpu_attested`, `tcb_up_to_date`, `os_known_good`, `serving_software_known_good` and `model_weights_provenance` all read `unknown`. The inference node proves it is a TEE running a measured workload. It does not prove its GPU is attested, nor what weights it loaded.
+The remaining claims are the honest part, and they are the gateway's own assessment of what it could not establish: `no_unattested_accelerators`, `tcb_up_to_date`, `os_known_good`, `serving_software_known_good` and `model_weights_provenance` all read `unknown`. The inference node proves it is a TEE running a measured workload. It does not prove that every accelerator attached to it (GPU or NVSwitch) is covered by a verified confidential-computing attestation, nor what weights it loaded.
+
+That claim reads `asserted` when every attached accelerator is attested or none is attached, and `refuted` when one is known to be unattested. Older gateways send it as `gpu_attested`; the proxy reports whichever name the gateway uses.
 
 With `verify_receipts: true` the proxy reports this per model, and logs an error on every completion where the gateway did not verify its upstream:
 
 ```
 INFO  Gateway verified the upstream to https://cloud-api.near.ai for e2ee-glm-5-2-p
       (private-ai-verifier/near-ai-gateway/v1, not enforced, a failure would not have blocked
-      the request). Not established: gpu_attested, os_known_good,
-      serving_software_known_good, model_weights_provenance.
+      the request). Not established: no_unattested_accelerators,
+      os_known_good, serving_software_known_good, model_weights_provenance.
 ```
 
 Without receipts on, none of this is visible: the verdict is only ever carried inside the receipt.
@@ -557,10 +559,10 @@ With `verify_upstream_sessions` on, the proxy fetches it, recomputes the session
 ```
 INFO  Upstream session as_e8677297… verified here for e2ee-glm-5-2-p: the second hop's
       own quote checks out (TCB UpToDate, source 70513c1c…) and the channel the gateway
-      bound is a TLS key it attested. Not established: gpu_attested, tcb_up_to_date,
-      os_known_good, serving_software_known_good, model_weights_provenance. Freshness
-      is not: the nonce behind that report is not published, so this cannot tell a
-      current report from a captured one.
+      bound is a TLS key it attested. Not established: no_unattested_accelerators,
+      tcb_up_to_date, os_known_good, serving_software_known_good,
+      model_weights_provenance. Freshness is not: the nonce behind that report is
+      not published, so this cannot tell a current report from a captured one.
 ```
 
 That last sentence is printed every time rather than buried here. The gateway chooses its own nonce when it fetches the upstream report and does not publish it, so the statement binding cannot be recomputed and a captured report cannot be told from a current one. Everything else in the chain is checkable from your machine; this one thing rests on the attested gateway having behaved, bounded by the session's retention window.
