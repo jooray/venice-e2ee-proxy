@@ -39,11 +39,11 @@ check() {
   if [ "$http_code" = "$expected_status" ]; then
     echo -e "  ${GREEN}PASS${NC} (HTTP ${http_code})"
     echo "  Response: ${body:0:200}"
-    ((pass++))
+    pass=$((pass + 1))
   else
     echo -e "  ${RED}FAIL${NC} (expected HTTP ${expected_status}, got ${http_code})"
     echo "  Response: ${body:0:500}"
-    ((fail++))
+    fail=$((fail + 1))
   fi
 }
 
@@ -95,16 +95,16 @@ if [ "$http_code" = "200" ]; then
     echo "  Content events: ${content_events}"
     echo "  Last 3 lines:"
     echo "$body" | tail -3 | sed 's/^/    /'
-    ((pass++))
+    pass=$((pass + 1))
   else
     echo -e "  ${RED}FAIL${NC} (HTTP ${http_code} but no [DONE] marker)"
     echo "  Response: ${body:0:500}"
-    ((fail++))
+    fail=$((fail + 1))
   fi
 else
   echo -e "  ${RED}FAIL${NC} (HTTP ${http_code})"
   echo "  Response: ${body:0:500}"
-  ((fail++))
+  fail=$((fail + 1))
 fi
 
 # ---- E2EE non-streaming request ----
@@ -127,16 +127,16 @@ if [ "$http_code" = "200" ]; then
     echo -e "  ${GREEN}PASS${NC} (HTTP ${http_code}, valid completion response)"
     content=$(echo "$body" | python3 -c "import sys,json; print(json.load(sys.stdin)['choices'][0]['message']['content'])")
     echo "  Content: ${content}"
-    ((pass++))
+    pass=$((pass + 1))
   else
     echo -e "  ${RED}FAIL${NC} (HTTP ${http_code} but invalid response format)"
     echo "  Response: ${body:0:500}"
-    ((fail++))
+    fail=$((fail + 1))
   fi
 else
   echo -e "  ${RED}FAIL${NC} (HTTP ${http_code})"
   echo "  Response: ${body:0:500}"
-  ((fail++))
+  fail=$((fail + 1))
 fi
 
 # ---- Parallel E2EE requests ----
@@ -176,10 +176,10 @@ done
 
 if $all_ok; then
   echo -e "  ${GREEN}PASS${NC} (all 5 parallel requests succeeded)"
-  ((pass++))
+  pass=$((pass + 1))
 else
   echo -e "  ${RED}FAIL${NC} (some parallel requests failed)"
-  ((fail++))
+  fail=$((fail + 1))
 fi
 
 # ---- /chat/completions endpoint (without /v1) ----
