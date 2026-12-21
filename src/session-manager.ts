@@ -185,22 +185,30 @@ export class SessionManager {
 
   /**
    * Lazily initialize DCAP verifier if enabled.
+   *
+   * A failure here is fatal, as it is for the GPU verifier: `enable_dcap` is a
+   * promise that every quote was checked against Intel's roots, and carrying on
+   * without the verifier would quietly downgrade that to a binding check.
    */
   private async getDcapVerifier(): Promise<VeniceE2EEOptions['dcapVerifier']> {
     if (!this.config.enable_dcap) return undefined;
     if (this.dcapVerifier) return this.dcapVerifier;
 
+    let createDcapVerifier: typeof import('venice-e2ee/dcap').createDcapVerifier;
     try {
-      const { createDcapVerifier } = await import('venice-e2ee/dcap');
-      this.dcapVerifier = createDcapVerifier(this.config.dcap_pccs_url);
-      logger.info(
-        `DCAP verifier initialized (collateral: ${this.config.dcap_pccs_url ?? 'Phala PCCS default'})`
-      );
-      return this.dcapVerifier;
+      ({ createDcapVerifier } = await import('venice-e2ee/dcap'));
     } catch (e) {
-      logger.warn('Failed to initialize DCAP verifier. Install @phala/dcap-qvl for full DCAP support.', e);
-      return undefined;
+      throw new Error(
+        `enable_dcap is on but the DCAP verifier could not be loaded (${e instanceof Error ? e.message : String(e)}). ` +
+          'Install @phala/dcap-qvl@^0.7.5, or set enable_dcap: false to run without it.'
+      );
     }
+    this.dcapVerifier = createDcapVerifier(this.config.dcap_pccs_url);
+    logger.info(
+      `DCAP verifier initialized (collateral: ${this.config.dcap_pccs_url ?? 'Phala PCCS default'}); ` +
+        'a quote whose collateral or CRLs do not verify fails the session'
+    );
+    return this.dcapVerifier;
   }
 
   /**
@@ -257,6 +265,9 @@ export class SessionManager {
         sessionTTL: this.config.session_ttl,
         verifyAttestation: this.config.verify_attestation,
         dcapVerifier: this.dcapVerifier,
+        // With DCAP on, a session must not exist without a passing DCAP verdict,
+        // whatever happened to the verifier.
+        requireDcap: this.config.enable_dcap && this.config.verify_attestation,
         gpuVerifier: this.gpuVerifier,
         requireGpu: this.config.verify_gpu_attestation,
       });

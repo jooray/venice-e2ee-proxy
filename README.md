@@ -147,6 +147,8 @@ They stack. Binding without DCAP gives you a well-formed quote nobody vouched fo
 
 `enable_dcap` hands the quote to `@phala/dcap-qvl`, which validates the PCK certificate chain up to Intel's SGX Root CA, the ECDSA P-256 quote signature, the quoting enclave's identity, and the TCB level against Intel's collateral and CRLs. This is what makes the quote evidence rather than a well-formed blob.
 
+The collateral comes from a PCCS (Phala's by default, `dcap_pccs_url` to change it), and none of it is taken on trust: the CRLs must be signed by Intel's CRL issuers and current, like the rest of the collateral, so a PCCS cannot hide a revoked PCK certificate by serving an empty or stale list. That needs `@phala/dcap-qvl` 0.7.5 or later; older versions read whatever CRL they were given. Any collateral problem fails the session, and so does a verifier that cannot be loaded: with `enable_dcap` on, there is no session without a passing DCAP verdict.
+
 Turning verification off is not recommended, and it disables the GPU check too, since there is then no attestation to check GPU evidence against:
 
 ```yaml
