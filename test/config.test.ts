@@ -112,3 +112,47 @@ describe('loadConfig — GPU token signatures', () => {
     expect(loadConfig(NO_FILE).nras_jwks_url).toBe('https://mirror.internal/jwks.json');
   });
 });
+
+describe('loadConfig — DCAP', () => {
+  const saved = { ...process.env };
+
+  beforeEach(() => {
+    process.env.VENICE_API_KEY = 'test-key';
+    delete process.env.ENABLE_DCAP;
+    delete process.env.DCAP_PCCS_URL;
+    delete process.env.VERIFY_ATTESTATION;
+  });
+
+  afterEach(() => {
+    process.env = { ...saved };
+  });
+
+  it('keeps DCAP on for a value it does not recognise, rather than silently disabling it', () => {
+    for (const value of ['yes', 'on', 'TRUE', '']) {
+      process.env.ENABLE_DCAP = value;
+      expect(loadConfig(NO_FILE).enable_dcap).toBe(true);
+    }
+  });
+
+  it('switches DCAP off only on an explicit false or 0', () => {
+    process.env.ENABLE_DCAP = 'false';
+    expect(loadConfig(NO_FILE).enable_dcap).toBe(false);
+    process.env.ENABLE_DCAP = '0';
+    expect(loadConfig(NO_FILE).enable_dcap).toBe(false);
+  });
+
+  it('refuses a plain-http PCCS that is not on this machine', () => {
+    process.env.DCAP_PCCS_URL = 'http://pccs.example.org';
+    expect(() => loadConfig(NO_FILE)).toThrow(/https/);
+  });
+
+  it('allows plain http to a PCCS on localhost', () => {
+    process.env.DCAP_PCCS_URL = 'http://127.0.0.1:8081';
+    expect(loadConfig(NO_FILE).dcap_pccs_url).toBe('http://127.0.0.1:8081');
+  });
+
+  it('refuses a PCCS setting that is not a URL', () => {
+    process.env.DCAP_PCCS_URL = 'pccs.example.org';
+    expect(() => loadConfig(NO_FILE)).toThrow(/not a URL/);
+  });
+});

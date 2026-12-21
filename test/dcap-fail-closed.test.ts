@@ -84,7 +84,10 @@ function config(overrides: Partial<ProxyConfig> = {}): ProxyConfig {
 }
 
 async function managerWith(verifier: () => Promise<{ status: string; advisoryIds: string[] }>, cfg = config()) {
-  vi.doMock('venice-e2ee/dcap', () => ({ createDcapVerifier: () => verifier }));
+  vi.doMock('venice-e2ee/dcap', () => ({
+    createDcapVerifier: () => verifier,
+    assertDcapVerifierAvailable: async () => {},
+  }));
   const { SessionManager } = await import('../src/session-manager.js');
   return new SessionManager(cfg);
 }
@@ -128,6 +131,23 @@ describe('DCAP fails closed in the proxy', () => {
     const mgr = new SessionManager(config());
     try {
       await expect(mgr.getSession('e2ee-test-model')).rejects.toThrow(/enable_dcap is on/);
+      expect(attestationRequests).toBe(0);
+    } finally {
+      mgr.destroy();
+    }
+  });
+
+  it('refuses to run when the installed dcap-qvl cannot authenticate CRLs', async () => {
+    vi.doMock('venice-e2ee/dcap', () => ({
+      createDcapVerifier: () => async () => ({ status: 'UpToDate', advisoryIds: [] }),
+      assertDcapVerifierAvailable: async () => {
+        throw new Error('The installed @phala/dcap-qvl does not authenticate CRLs');
+      },
+    }));
+    const { SessionManager } = await import('../src/session-manager.js');
+    const mgr = new SessionManager(config());
+    try {
+      await expect(mgr.getSession('e2ee-test-model')).rejects.toThrow(/does not authenticate CRLs/);
       expect(attestationRequests).toBe(0);
     } finally {
       mgr.destroy();

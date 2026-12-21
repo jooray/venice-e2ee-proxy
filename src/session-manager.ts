@@ -211,7 +211,11 @@ export class SessionManager {
 
     let createDcapVerifier: typeof import('venice-e2ee/dcap').createDcapVerifier;
     try {
-      ({ createDcapVerifier } = await import('venice-e2ee/dcap'));
+      const dcap = await import('venice-e2ee/dcap');
+      // Loads @phala/dcap-qvl now and refuses one that cannot authenticate CRLs,
+      // instead of finding out on the first quote.
+      await dcap.assertDcapVerifierAvailable();
+      createDcapVerifier = dcap.createDcapVerifier;
     } catch (e) {
       throw new Error(
         `enable_dcap is on but the DCAP verifier could not be loaded (${e instanceof Error ? e.message : String(e)}). ` +

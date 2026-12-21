@@ -135,7 +135,9 @@ export function loadConfig(configPath?: string): ProxyConfig {
     envOverrides.verify_attestation = process.env.VERIFY_ATTESTATION !== 'false' && process.env.VERIFY_ATTESTATION !== '0';
   }
   if (process.env.ENABLE_DCAP !== undefined) {
-    envOverrides.enable_dcap = process.env.ENABLE_DCAP === 'true' || process.env.ENABLE_DCAP === '1';
+    // Only an explicit false/0 disables it, as for VERIFY_GPU_ATTESTATION: a
+    // typo such as "yes" must leave the check running, not switch it off.
+    envOverrides.enable_dcap = process.env.ENABLE_DCAP !== 'false' && process.env.ENABLE_DCAP !== '0';
   }
   if (process.env.DCAP_PCCS_URL) envOverrides.dcap_pccs_url = process.env.DCAP_PCCS_URL;
   if (process.env.VERIFY_GPU_ATTESTATION !== undefined) {
@@ -220,6 +222,24 @@ export function loadConfig(configPath?: string): ProxyConfig {
       'Attestation verification is off, so GPU attestation is off too — there is no attestation ' +
       'to check GPU evidence against.'
     );
+  }
+
+  // The PCCS serves the CRLs. Intel signs them, but an answer from before a
+  // revocation stays valid until it expires, so a network attacker must not be
+  // able to answer in the PCCS's place. Plain http is allowed only on loopback.
+  if (merged.dcap_pccs_url) {
+    let pccs: URL;
+    try {
+      pccs = new URL(merged.dcap_pccs_url);
+    } catch {
+      throw new Error(`dcap_pccs_url is not a URL: "${merged.dcap_pccs_url}"`);
+    }
+    const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(pccs.hostname);
+    if (pccs.protocol !== 'https:' && !(pccs.protocol === 'http:' && loopback)) {
+      throw new Error(
+        `dcap_pccs_url must use https (plain http only on localhost); got "${merged.dcap_pccs_url}"`
+      );
+    }
   }
 
   // A malformed pin silently never matches, which reads as "pinning is on" while
