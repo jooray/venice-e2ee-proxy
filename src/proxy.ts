@@ -60,7 +60,7 @@ const reportedUpstreamSessions = new Set<string>();
  * completion, because it means your prompt went somewhere unattested; the
  * healthy case is described once per model so it does not become noise.
  */
-function reportUpstreamVerification(
+export function reportUpstreamVerification(
   modelId: string,
   requestId: string,
   upstream: UpstreamVerification | null
@@ -87,6 +87,20 @@ function reportUpstreamVerification(
         : 'It forwarded your prompt anyway, because verification is not enforced on this route.')
     );
     return;
+  }
+
+  // A refuted claim is a finding about this completion, so it is said every
+  // time, like a failed verification. It cannot block anything: the receipt
+  // that carries it arrives with the reply.
+  if (upstream.refutedClaims.length) {
+    logger.error(
+      `Gateway REFUTES ${upstream.refutedClaims.join(', ')} for the upstream${where} of ${requestId} ` +
+      `(${modelId}). ` +
+      (upstream.refutedClaims.some((c) => c === 'no_unattested_accelerators' || c === 'gpu_attested')
+        ? 'An accelerator that sees your plaintext is known to be outside a verified attestation. '
+        : '') +
+      'The reply was already produced; stop using this model if that matters to you.'
+    );
   }
 
   if (reportedUpstreamModels.has(modelId)) return;

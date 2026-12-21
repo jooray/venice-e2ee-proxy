@@ -343,7 +343,7 @@ So which company's hardware decrypts your prompt varies per request, and the las
 
 The remaining claims are the honest part, and they are the gateway's own assessment of what it could not establish: `no_unattested_accelerators`, `tcb_up_to_date`, `os_known_good`, `serving_software_known_good` and `model_weights_provenance` all read `unknown`. The inference node proves it is a TEE running a measured workload. It does not prove that every accelerator attached to it (GPU or NVSwitch) is covered by a verified confidential-computing attestation, nor what weights it loaded.
 
-That claim reads `asserted` when every attached accelerator is attested or none is attached, and `refuted` when one is known to be unattested. Older gateways send it as `gpu_attested`; the proxy reports whichever name the gateway uses.
+That claim reads `asserted` when every attached accelerator is attested or none is attached, and `refuted` when one is known to be unattested. Older gateways send it as `gpu_attested`; the proxy reports whichever name the gateway uses. A `refuted` claim, under either name or any other, is logged as an error on every completion that carries it, not once per model like the healthy case. It cannot stop the request: the receipt arrives with the reply. A status the proxy does not recognise is reported as not established.
 
 With `verify_receipts: true` the proxy reports this per model, and logs an error on every completion where the gateway did not verify its upstream:
 

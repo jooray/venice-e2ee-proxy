@@ -74,6 +74,11 @@ export interface UpstreamVerification {
   sessionId?: string;
   /** Claims the gateway could not establish, such as `no_unattested_accelerators`. */
   unknownClaims: string[];
+  /**
+   * Claims the gateway found to be false. `no_unattested_accelerators` refuted
+   * means an accelerator that sees the plaintext is known to be unattested.
+   */
+  refutedClaims: string[];
 }
 
 /**
@@ -108,6 +113,17 @@ export function readUpstreamVerification(signature: unknown): UpstreamVerificati
   const claims = (event.claims ?? {}) as Record<string, { status?: unknown } | null>;
   const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
 
+  // `extra` carries provider facts rather than a claim. Any status other than
+  // asserted or refuted, including one this proxy does not know, counts as
+  // unknown: the spec says to treat an unrecognised status that way.
+  const unknownClaims: string[] = [];
+  const refutedClaims: string[] = [];
+  for (const [name, value] of Object.entries(claims)) {
+    if (name === 'extra' || typeof value !== 'object' || value === null) continue;
+    if (value.status === 'asserted') continue;
+    (value.status === 'refuted' ? refutedClaims : unknownClaims).push(name);
+  }
+
   return {
     result: str(event.result) ?? 'unknown',
     required: event.required === true,
@@ -115,9 +131,8 @@ export function readUpstreamVerification(signature: unknown): UpstreamVerificati
     verifierId: str(event.verifier_id),
     reason: str(event.reason),
     sessionId: str(event.session_id),
-    unknownClaims: Object.entries(claims)
-      .filter(([, value]) => value?.status === 'unknown')
-      .map(([name]) => name),
+    unknownClaims,
+    refutedClaims,
   };
 }
 

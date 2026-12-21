@@ -1,5 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readUpstreamVerification } from '../src/session-manager.js';
+import { reportUpstreamVerification } from '../src/proxy.js';
+import { logger } from '../src/logger.js';
 
 /** A receipt shaped like the ones Venice actually returns. */
 function receipt(event: Record<string, unknown> | null) {
@@ -39,6 +41,7 @@ describe('readUpstreamVerification', () => {
       verifierId: 'aci-service/v2',
       reason: undefined,
       unknownClaims: ['no_unattested_accelerators', 'model_weights_provenance'],
+      refutedClaims: [],
     });
   });
 
@@ -75,6 +78,41 @@ describe('readUpstreamVerification', () => {
     expect(upstream?.unknownClaims).toEqual(['gpu_attested']);
   });
 
+  it('lists the claims the gateway refutes apart from the unknown ones', () => {
+    // `refuted` is a finding, not a gap: an accelerator that sees the
+    // plaintext is known to be outside a verified attestation.
+    const upstream = readUpstreamVerification(
+      receipt({
+        ...VERIFIED,
+        claims: {
+          tee_attested: { status: 'asserted' },
+          no_unattested_accelerators: { status: 'refuted' },
+          model_weights_provenance: { status: 'unknown' },
+        },
+      })
+    );
+    expect(upstream?.refutedClaims).toEqual(['no_unattested_accelerators']);
+    expect(upstream?.unknownClaims).toEqual(['model_weights_provenance']);
+  });
+
+  it('reads a refuted accelerator claim under its old name too', () => {
+    const upstream = readUpstreamVerification(
+      receipt({ ...VERIFIED, claims: { tee_attested: { status: 'asserted' }, gpu_attested: { status: 'refuted' } } })
+    );
+    expect(upstream?.refutedClaims).toEqual(['gpu_attested']);
+  });
+
+  it('treats a claim status it does not recognise as unknown, as the spec asks', () => {
+    const upstream = readUpstreamVerification(
+      receipt({
+        ...VERIFIED,
+        claims: { tee_attested: { status: 'asserted' }, no_unattested_accelerators: { status: 'partially' }, extra: null },
+      })
+    );
+    expect(upstream?.unknownClaims).toEqual(['no_unattested_accelerators']);
+    expect(upstream?.refutedClaims).toEqual([]);
+  });
+
   it('returns null when the receipt records no upstream event', () => {
     expect(readUpstreamVerification(receipt(null))).toBeNull();
   });
@@ -90,5 +128,33 @@ describe('readUpstreamVerification', () => {
     const upstream = readUpstreamVerification(receipt({ url_origin: 'https://x.example' }));
     expect(upstream?.result).toBe('unknown');
     expect(upstream?.verifierId).toBeUndefined();
+  });
+});
+
+describe('reportUpstreamVerification', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('logs a refuted claim as an error on every completion, not once per model', () => {
+    const error = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    vi.spyOn(logger, 'info').mockImplementation(() => {});
+    const refuted = readUpstreamVerification(
+      receipt({ ...VERIFIED, claims: { tee_attested: { status: 'asserted' }, no_unattested_accelerators: { status: 'refuted' } } })
+    );
+
+    reportUpstreamVerification('e2ee-refuted-model', 'req-1', refuted);
+    reportUpstreamVerification('e2ee-refuted-model', 'req-2', refuted);
+
+    expect(error).toHaveBeenCalledTimes(2);
+    expect(error.mock.calls[0][0]).toContain('no_unattested_accelerators');
+    expect(error.mock.calls[1][0]).toContain('req-2');
+  });
+
+  it('does not raise an error when nothing is refuted', () => {
+    const error = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    vi.spyOn(logger, 'info').mockImplementation(() => {});
+    reportUpstreamVerification('e2ee-healthy-model', 'req-3', readUpstreamVerification(receipt(VERIFIED)));
+    expect(error).not.toHaveBeenCalled();
   });
 });
