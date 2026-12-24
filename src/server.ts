@@ -26,7 +26,7 @@ export function createServer(config: ProxyConfig) {
   app.get('/health', (_req: Request, res: Response) => {
     res.json({
       status: 'ok',
-      version: '1.0.0',
+      version: '1.0.1',
       verify_attestation: config.verify_attestation,
       enable_dcap: config.enable_dcap,
       verify_gpu_attestation: config.verify_gpu_attestation,

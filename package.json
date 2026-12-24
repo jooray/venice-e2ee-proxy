@@ -1,6 +1,6 @@
 {
   "name": "venice-e2ee-proxy",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Local proxy that transparently encrypts OpenAI-compatible requests using Venice AI's E2EE protocol",
   "type": "module",
   "main": "dist/index.js",

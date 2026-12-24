@@ -66,6 +66,34 @@ export function readObservedAnchor(attestation: unknown): TrustAnchor | null {
   return { workloadId, workloadKeysetDigest };
 }
 
+/**
+ * Why an attestation without a usable anchor has none.
+ *
+ * Two very different cases look alike from {@link readObservedAnchor}: a gateway
+ * that predates ACI and issues no receipts, and one that speaks the revised ACI
+ * protocol, which identifies a workload by its keyset alone (no `workload_id`)
+ * and signs receipts this proxy does not know how to verify yet. In the second
+ * case evidence exists and is not being checked, so it must not be reported as
+ * a gateway that has none.
+ */
+export function explainMissingAnchor(attestation: unknown): { reason: string; unverified: boolean } {
+  const a = attestation as Record<string, unknown> | null | undefined;
+  const digest = a?.workload_keyset_digest;
+  if (typeof digest === 'string' && digest) {
+    const version = typeof a?.api_version === 'string' ? a.api_version : 'version unstated';
+    return {
+      reason:
+        `the gateway identifies its workload by keyset only (${version}, no workload_id), ` +
+        'a revision of the ACI protocol whose receipts this proxy cannot verify yet',
+      unverified: true,
+    };
+  }
+  return {
+    reason: 'attestation carries no ACI workload identity (pre-ACI gateway)',
+    unverified: false,
+  };
+}
+
 export class AnchorStore {
   private readonly file: string;
   private readonly pins: Record<string, TrustAnchor>;

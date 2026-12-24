@@ -152,9 +152,18 @@ function warnBodyBindingUnavailable(modelId: string): void {
   );
 }
 
-function warnReceiptsUnavailable(modelId: string, reason: string): void {
-  if (reportedReceiptlessModels.has(modelId)) return;
-  reportedReceiptlessModels.add(modelId);
+function warnReceiptsUnavailable(modelId: string, reason: string, unverified: boolean): void {
+  // Keyed by both: a model that moves from one kind to the other is reported again.
+  const key = `${modelId} ${unverified}`;
+  if (reportedReceiptlessModels.has(key)) return;
+  reportedReceiptlessModels.add(key);
+  if (unverified) {
+    logger.warn(
+      `Receipts are NOT being verified for ${modelId}: ${reason}. ` +
+        `Attestation and encryption are unaffected.`
+    );
+    return;
+  }
   logger.info(`Receipts unavailable for ${modelId}: ${reason}. Completions are unaffected.`);
 }
 
@@ -363,9 +372,9 @@ export class ProxyHandler {
       })
       .then(async (outcome) => {
         if (outcome.status === 'unavailable') {
-          // Not a failure: this gateway predates receipts. Said once per model,
-          // at info, so it does not read as an alarm on every completion.
-          warnReceiptsUnavailable(upstreamModel, outcome.reason);
+          // Not a failure. Said once per model: at info when the gateway predates
+          // receipts, as a warning when it issues receipts this proxy cannot check.
+          warnReceiptsUnavailable(upstreamModel, outcome.reason, outcome.unverified);
           return;
         }
 

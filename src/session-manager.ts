@@ -16,6 +16,7 @@ import type {
 import type { ProxyConfig } from './config.js';
 import {
   AnchorStore,
+  explainMissingAnchor,
   readObservedAnchor,
   type AnchorSource,
   type TrustAnchor,
@@ -40,7 +41,8 @@ export type ReceiptOutcome =
       /** What the gateway recorded about the node it forwarded to, if anything. */
       upstream: UpstreamVerification | null;
     }
-  | { status: 'unavailable'; reason: string }
+  /** `unverified` when the gateway does issue receipts, in a form this proxy cannot check. */
+  | { status: 'unavailable'; reason: string; unverified: boolean }
   | { status: 'anchor-conflict'; reason: string }
   /**
    * Quote-bound anchoring was asked for and could not be completed. Reported
@@ -562,10 +564,7 @@ export class SessionManager {
 
     const observed = readObservedAnchor(attestation);
     if (!observed) {
-      return {
-        status: 'unavailable',
-        reason: 'attestation carries no ACI workload identity (pre-ACI gateway)',
-      };
+      return { status: 'unavailable', ...explainMissingAnchor(attestation) };
     }
 
     const proven = await this.getProvenAnchor();

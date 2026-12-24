@@ -583,6 +583,8 @@ The proxy reports this rather than failing, since a failure on every completion 
 
 `e2ee-deepseek-v4-1-flash-1017` attests as Intel TDX and serves E2EE traffic normally, but returns the pre-ACI attestation shape, with no `workload_id` and no keyset. That is a missing capability rather than a failure, and it is reported once per model without affecting completions.
 
+Some gateways now answer with a revised ACI attestation: `api_version` is `aci/1` and there is a `workload_keyset_digest`, but no `workload_id`. They do sign receipts, but in a form this proxy cannot verify yet. It says so once per model, as a warning ("Receipts are NOT being verified"). `e2ee-glm-5-3-p` is one of them.
+
 Models can also share a workload, in which case they pin to the same anchor, recorded per model so a move by either is still visible.
 
 ### The checks

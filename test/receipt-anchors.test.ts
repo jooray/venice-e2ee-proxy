@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { AnchorStore, readObservedAnchor } from '../src/receipt-anchors.js';
+import { AnchorStore, explainMissingAnchor, readObservedAnchor } from '../src/receipt-anchors.js';
 
 const A = { workloadId: 'sha256:aaa', workloadKeysetDigest: 'sha256:111' };
 const B = { workloadId: 'sha256:bbb', workloadKeysetDigest: 'sha256:222' };
@@ -39,6 +39,29 @@ describe('readObservedAnchor', () => {
     expect(readObservedAnchor({ workload_id: 'sha256:aaa' })).toBeNull();
     expect(readObservedAnchor({ workload_keyset_digest: 'sha256:111' })).toBeNull();
     expect(readObservedAnchor(null)).toBeNull();
+  });
+});
+
+describe('explainMissingAnchor', () => {
+  it('calls a gateway without any ACI fields pre-ACI', () => {
+    const why = explainMissingAnchor({ verified: true, tee_provider: 'near-ai' });
+    expect(why.unverified).toBe(false);
+    expect(why.reason).toContain('pre-ACI');
+  });
+
+  it('does not pass a keyset-only gateway off as one without receipts', () => {
+    // What e2ee-glm-5-3-p returns: aci/1, a keyset digest, no workload_id.
+    const why = explainMissingAnchor({
+      api_version: 'aci/1',
+      workload_keyset_digest: 'sha256:111',
+    });
+    expect(why.unverified).toBe(true);
+    expect(why.reason).toContain('aci/1');
+    expect(why.reason).not.toContain('pre-ACI');
+  });
+
+  it('survives a missing attestation', () => {
+    expect(explainMissingAnchor(null).unverified).toBe(false);
   });
 });
 
