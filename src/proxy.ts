@@ -9,6 +9,7 @@ import {
 import { logger } from './logger.js';
 import { debugDump } from './debug-dump.js';
 import { mergeSystemMessages } from './messages.js';
+import { buildJournal, JournalParser, usesJournal } from './journal.js';
 import {
   buildToolSystemPrompt,
   renderToolMessages,
@@ -196,6 +197,10 @@ function warnAboutE2EEToolCalling(modelId: string): void {
       `tee-${modelId}, which keeps the attested enclave and uses Venice's native function calling ` +
       `(prompts are not E2EE on that path).`
   );
+}
+
+function createParser(tools: ToolDefinition[], journalMark?: string): ToolCallStreamParser {
+  return journalMark ? new JournalParser(tools, journalMark) : new ToolCallStreamParser({ tools });
 }
 
 /**
@@ -626,8 +631,9 @@ export class ProxyHandler {
       // the result, so they become one here, in plaintext. The tool schemas join
       // that same message, so models that only honour one system turn see them.
       const rendered = renderToolMessages(body.messages);
-      const messages = mergeSystemMessages(rendered, toolPrompt);
-      if (messages.length < rendered.length) {
+      const journal = tools?.length && usesJournal(modelId) ? buildJournal(body.messages, tools, tool_choice ?? 'auto') : null;
+      const messages = journal?.messages ?? mergeSystemMessages(rendered, toolPrompt);
+      if (!journal && messages.length < rendered.length) {
         logger.debug(`Merged ${rendered.length - messages.length + 1} system messages into one before encryption`);
       }
       if (toolPrompt) {
@@ -691,9 +697,9 @@ export class ProxyHandler {
       // the surrounding tags.
       const parserTools = toolPrompt ? tools ?? null : null;
       if (wantStream) {
-        await this.streamE2EEResponse(veniceRes, session, res, parserTools, veniceRequestBody);
+        await this.streamE2EEResponse(veniceRes, session, res, parserTools, veniceRequestBody, journal?.mark);
       } else {
-        await this.collectE2EEResponse(veniceRes, session, res, parserTools, veniceRequestBody);
+        await this.collectE2EEResponse(veniceRes, session, res, parserTools, veniceRequestBody, journal?.mark);
       }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
@@ -816,7 +822,8 @@ export class ProxyHandler {
     session: { privateKey: Uint8Array; modelId: string },
     res: Response,
     parseTools: ToolDefinition[] | null,
-    requestBody: string
+    requestBody: string,
+    journalMark?: string
   ): Promise<void> {
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
@@ -826,7 +833,7 @@ export class ProxyHandler {
 
     const responseId = `chatcmpl-${Date.now().toString(36)}`;
     const created = Math.floor(Date.now() / 1000);
-    const parser = parseTools ? new ToolCallStreamParser({ tools: parseTools }) : null;
+    const parser = parseTools ? createParser(parseTools, journalMark) : null;
     let toolCallIndex = 0;
     let finishReason: string | null = null;
     let usage: unknown = null;
@@ -934,7 +941,8 @@ export class ProxyHandler {
     session: { privateKey: Uint8Array; modelId: string },
     res: Response,
     parseTools: ToolDefinition[] | null,
-    requestBody: string
+    requestBody: string,
+    journalMark?: string
   ): Promise<void> {
     const contentParts: string[] = [];
     const reasoningParts: string[] = [];
@@ -972,7 +980,7 @@ export class ProxyHandler {
     let toolCalls: ToolCall[] = [];
 
     if (parseTools) {
-      const parser = new ToolCallStreamParser({ tools: parseTools });
+      const parser = createParser(parseTools, journalMark);
       const pushed = parser.push(raw);
       const flushed = parser.flush();
       content = pushed.content + flushed.content;

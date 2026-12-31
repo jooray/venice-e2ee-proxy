@@ -697,6 +697,40 @@ describe('E2EE function calling', () => {
     expect(events.some(e => e.choices?.[0]?.finish_reason === 'tool_calls')).toBe(true);
   });
 
+  it.each([true, false])('round-trips DeepSeek tool calls without plaintext (stream: %s)', async (stream) => {
+    responseChunks = ['Checking.\n{"name":"get_wea', 'ther","arguments":{"city":"Nitra"}}'];
+    const body = {
+      model: 'e2ee-deepseek-v4-1-flash-1017',
+      messages: [
+        { role: 'user', content: 'Weather in Bratislava, then Nitra?' },
+        { role: 'assistant', content: null, tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'get_weather', arguments: '{"city":"Bratislava"}' } }] },
+        { role: 'tool', tool_call_id: 'call_1', content: 'sunny' },
+      ],
+      tools: [weatherTool],
+      stream,
+    };
+
+    let choices: any[];
+    if (stream) {
+      const { events } = await streamRequest(proxyServer, '/v1/chat/completions', body);
+      choices = events.filter(e => e !== '[DONE]').map(e => JSON.parse(e).choices?.[0]).filter(Boolean);
+    } else {
+      const res = await request(proxyServer, 'POST', '/v1/chat/completions', body);
+      choices = JSON.parse(res.body).choices;
+    }
+    const parts = choices.map(c => c.delta ?? c.message);
+    expect(parts.map(p => p.content || '').join('').trim()).toBe('Checking.');
+    const calls = parts.flatMap(p => p.tool_calls || []);
+    expect(calls.map(c => [c.function.name, c.function.arguments])).toEqual([['get_weather', '{"city":"Nitra"}']]);
+    expect(choices.at(-1).finish_reason).toBe('tool_calls');
+
+    for (const msg of lastReceivedBody.messages) {
+      expect(Object.keys(msg).sort()).toEqual(['content', 'role']);
+      expect(msg.content).toMatch(/^[0-9a-f]+$/);
+    }
+    expect(JSON.stringify(lastReceivedBody)).not.toMatch(/get_weather|call_1|sunny|journal/);
+  });
+
   it('encrypts tool results sent back by the client', async () => {
     responseChunks = ['It is raining.'];
     const res = await request(proxyServer, 'POST', '/v1/chat/completions', {
