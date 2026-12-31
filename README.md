@@ -686,6 +686,25 @@ All three parse. The decoder accepts the JSON body, well-formed `<arg_key>`/`<ar
 
 In that session the degenerate form appeared on the first tool call and every later turn used clean JSON, which fits the rendered tool history acting as a worked example the first call does not have.
 
+### What DeepSeek needs
+
+DeepSeek has its own tool-call markup too (`<｜DSML｜invoke name="…">`), and being asked for `<tool_call>` tags makes it fall back to it. On the `e2ee-` path most of those calls never arrive: the tokens are counted in `usage`, but the text is missing and the turn ends with `stop` and no content. Other formats help only in part, because it is being addressed as an agent with tools that brings the markup back.
+
+So models with `deepseek` in their id get the conversation in another shape: the journal of a worker, whose next entry they are asked to write. Your system prompt becomes the worker's instructions, tools are listed as plain text rather than JSON schemas (nested values keep theirs), and earlier calls and results become entries. The model answers with one JSON object per command, or with `FINAL` and the answer:
+
+```
+{"name": "read", "arguments": {"filePath": "…"}}
+```
+
+All of it is encrypted like the rest, and your client still sees ordinary `tool_calls`. Things to know:
+
+- Headings carry a mark derived from the conversation, so a file or web page that a tool returns cannot pass itself off as an entry. If the model goes on to write entries of its own, results included, the reply is cut there.
+- Nothing after `FINAL` is read as a call. An object that is cut or names no declared tool is returned as text, never guessed.
+- Text streams as usual, but from the first line that looks like a command on, the reply is held until it is complete.
+- Only the last message changes from one step to the next. Venice's prompt cache is mostly missed otherwise.
+
+Measured 2026-12-31 on `e2ee-deepseek-v4-1-flash-1017-abliterated`, with a system prompt that insists on tool calls, as agents have: of 24 requests whose next step is a call, 5 calls arrived with `<tool_call>` and 24 this way. On `e2ee-deepseek-v4-1-flash-1017` it was 3 and 8 of 8. Long agent sessions are harder: over an hour of real use, with prompts of up to 200K tokens, about one reply in five still came back empty. Asking again usually works, so the next section applies here too.
+
 ### E2EE tool calling is best-effort
 
 On the `e2ee-` path the schemas travel inside the prompt and tool calls have to be parsed back out of prose. That last step is the problem: the model reproduces a format by imitation instead of emitting structured output, and GLM does not do it reliably.
